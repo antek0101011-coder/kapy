@@ -344,14 +344,14 @@
 
   <section id="opinie">
     <h2>Opinie</h2>
-    <p class="intro">Masz już Kapy na pulpicie? Napisz, jak się z nią żyje. Nie trzeba zakładać konta.</p>
+    <p class="intro">Masz już Kapy na pulpicie? Napisz, jak się z nią żyje. Nie trzeba zakładać konta. Wpisz imię lub nick w pierwsze pole, żeby podpisać opinię. Jeśli zostawisz je puste, opinia pojawi się jako „Anonim”.</p>
     <div class="reviews">
       <div id="HCB_comment_box"><a href="https://www.htmlcommentbox.com">Opinie</a> się wczytują…</div>
       <script>
         hcb_user = {
           PAGE: 'https://antek0101011-coder.github.io/kapy/',
           comments_header: 'Opinie użytkowników',
-          name_label: 'Twoje imię lub nick',
+          name_label: 'Podpisz się: imię lub nick',
           content_label: 'Twoja opinia o Kapy',
           submit: 'Dodaj opinię',
           no_comments_msg: 'Nikt jeszcze nie napisał opinii. Bądź pierwszy!',
@@ -367,7 +367,7 @@
         (function () {
           var s = document.createElement('script');
           s.src = 'https://www.htmlcommentbox.com/jread?page=' + encodeURIComponent(hcb_user.PAGE).replace('+', '%2B') +
-            '&opts=20&num=10&ts=' + Date.now();
+            '&opts=276&num=10&ts=' + Date.now();
           document.head.appendChild(s);
         })();
       </script>
