@@ -140,6 +140,21 @@
   details[open] summary::after { transform: rotate(45deg); }
   details p { margin: 0 0 20px; color: var(--mut); max-width: 40em; }
 
+  /* demo */
+  .demo-box { display: grid; gap: 18px; justify-items: start; }
+  .demo-ctrl { display: flex; flex-wrap: wrap; gap: 10px; }
+  .demo-ctrl[hidden] { display: none; }
+  .chip { background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 999px; padding: 9px 16px; font: 600 15px/1 var(--font-b); cursor: pointer; }
+  .chip:hover { border-color: var(--yuzu); }
+  .chip.on { outline: 3px solid var(--yuzu); }
+  .swatch { width: 34px; height: 34px; padding: 0; border-radius: 50%; }
+  .demo-hint { color: var(--mut); font-size: 15px; margin: 0; max-width: 34em; }
+  button.btn { border: 0; cursor: pointer; }
+  #kapyDemo { position: fixed; left: 0; top: 0; width: 128px; height: 128px; z-index: 9999; cursor: grab; touch-action: none; }
+  #kapyDemo:active { cursor: grabbing; }
+  #kapyDemo[hidden] { display: none; }
+  #kapySay { position: fixed; z-index: 10000; background: #fffaf0; color: #2a1a0e; border-radius: 14px; padding: 9px 14px; font: 600 14px/1.4 var(--font-b); box-shadow: 0 8px 20px rgba(0,0,0,.25); max-width: 240px; pointer-events: none; }
+  #kapySay[hidden] { display: none; }
   /* opinie (HTML Comment Box) */
   .reviews { max-width: 760px; }
   #HCB_comment_box { color: var(--fg); font: 16px/1.55 var(--font-b); }
@@ -176,7 +191,7 @@
     .top nav { gap: 16px; font-size: 15px; }
     section { padding: 56px 0; }
   }
-  @media (max-width: 480px) { .top nav a:nth-child(3), .top nav a:nth-child(4) { display: none; } .controls { grid-template-columns: 1fr; } }
+  @media (max-width: 480px) { .top nav a:nth-child(2), .top nav a:nth-child(4), .top nav a:nth-child(5) { display: none; } .controls { grid-template-columns: 1fr; } }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
 </style>
 </head>
@@ -191,6 +206,7 @@
     <nav>
       <a href="#funkcje">Co potrafi</a>
       <a href="#instalacja">Instalacja</a>
+      <a href="#demo">Wypróbuj</a>
       <a href="#opinie">Opinie</a>
       <a href="#faq">Pytania</a>
     </nav>
@@ -342,6 +358,32 @@
     </dl>
   </section>
 
+  <section id="demo">
+    <div class="split">
+      <div>
+        <h2>Wypróbuj bez pobierania</h2>
+        <p class="intro">Wypuść Kapy na tę stronę i zobacz, jak zachowuje się na pulpicie. Chodzi po dole okna, wspina się po bokach i po suficie, a kiedy ją złapiesz i puścisz, spada.</p>
+      </div>
+      <div class="demo-box">
+        <button class="btn" id="demoToggle" type="button">Wypuść Kapy na stronę</button>
+        <div class="demo-ctrl" id="demoCmds" hidden>
+          <button class="chip" type="button" data-cmd="walk">Pospaceruj</button>
+          <button class="chip" type="button" data-cmd="climb">Powspinaj się</button>
+          <button class="chip" type="button" data-cmd="eat">Daj pomarańczę</button>
+          <button class="chip" type="button" data-cmd="sleep">Idź spać</button>
+          <button class="chip" type="button" data-cmd="alert">Zawołaj</button>
+        </div>
+        <div class="demo-ctrl" id="demoColors" hidden aria-label="Kolor kapibary">
+          <button class="chip swatch on" type="button" data-color="brown" style="background:#a9743f" aria-label="Brązowa"></button>
+          <button class="chip swatch" type="button" data-color="dark" style="background:#6e4a2c" aria-label="Ciemna"></button>
+          <button class="chip swatch" type="button" data-color="golden" style="background:#c9964f" aria-label="Złota"></button>
+          <button class="chip swatch" type="button" data-color="grey" style="background:#8a8178" aria-label="Szara"></button>
+        </div>
+        <p class="demo-hint">Kliknij Kapy, żeby ją pogłaskać. Złap ją i puść, żeby spadła. Dwuklik w programie otwiera czat z Claude, w demo czatu nie ma.</p>
+      </div>
+    </div>
+  </section>
+
   <section id="opinie">
     <h2>Opinie</h2>
     <p class="intro">Masz już Kapy na pulpicie? Napisz, jak się z nią żyje. Nie trzeba zakładać konta. Wpisz imię lub nick w pierwsze pole, żeby podpisać opinię. Jeśli zostawisz je puste, opinia pojawi się jako „Anonim”.</p>
@@ -429,6 +471,314 @@
       el.hidden = false;
     })
     .catch(() => {});
+</script>
+
+<canvas id="kapyDemo" width="256" height="256" hidden aria-label="Kapy – demo"></canvas>
+<div id="kapySay" hidden></div>
+<script>
+// Demo Kapy w przeglądarce: ta sama logika i rysowanie co w programie, tylko "ekranem" jest okno strony.
+(function () {
+const S = 128;
+const cv = document.getElementById('kapyDemo');
+const ctx = cv.getContext('2d');
+const say = document.getElementById('kapySay');
+const B = () => ({ minX: 0, maxX: window.innerWidth - S, minY: 0, maxY: window.innerHeight - S });
+const P = { x: 300, y: 0, surface: 'floor', f: 1, action: 'fall', t: 0, timer: 0, vy: 0, pending: null, wantClimb: false, hearts: 0 };
+let dragging = false, wasDrag = false;
+const chatOpen = false;
+const rnd = (a, b) => a + Math.random() * (b - a);
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { this.rect(x, y, w, h); };
+}
+const PALETTES = {
+  brown:  { body: '#a9743f', dark: '#7d5128', belly: '#c79a63', snout: '#8f5e2e' },
+  dark:   { body: '#6e4a2c', dark: '#4a301b', belly: '#8f6a45', snout: '#553a22' },
+  golden: { body: '#c9964f', dark: '#9a6e33', belly: '#e0b878', snout: '#a97a3c' },
+  grey:   { body: '#8a8178', dark: '#5f5850', belly: '#aaa196', snout: '#6e665e' },
+};
+const INK = '#2a1a0e';
+let COL = PALETTES.brown;
+const setPalette = (id) => { COL = PALETTES[id] || PALETTES.brown; };
+
+/* ================= LOGIKA ================= */
+function startFall() { P.surface = 'floor'; P.action = 'fall'; P.vy = 0; }
+
+function pick() {
+  const r = Math.random();
+  if (P.surface === 'floor') {
+    if (r < 0.45)      { P.action = 'walk';  P.f = Math.random() < 0.5 ? 1 : -1; P.timer = rnd(60, 200); }
+    else if (r < 0.62) { P.action = 'idle';  P.timer = rnd(40, 120); }
+    else if (r < 0.77) { P.action = 'sit';   P.timer = rnd(80, 220); }
+    else if (r < 0.85) { P.action = 'sleep'; P.timer = rnd(200, 500); }
+    else {               // idź do najbliższej ściany i wspinaj się
+      const { minX, maxX } = B();
+      P.f = P.x < (minX + maxX) / 2 ? -1 : 1;
+      P.action = 'walk'; P.wantClimb = true; P.timer = 2000;
+    }
+  } else {
+    if (r < 0.6)       { P.action = 'climb'; P.timer = rnd(80, 260); }
+    else if (r < 0.8)  { P.action = 'hang';  P.timer = rnd(40, 100); }
+    else if (r < 0.9)  { startFall(); }
+    else               { P.f *= -1; P.action = 'climb'; P.timer = rnd(60, 160); }
+  }
+}
+
+function applyCmd(c) {
+  if (P.surface !== 'floor' || P.action === 'fall') { P.pending = c; if (P.action !== 'fall') startFall(); return; }
+  const { minX, maxX } = B();
+  if (c === 'sleep') { P.action = 'sleep'; P.timer = 700; }
+  else if (c === 'walk') { P.action = 'walk'; P.f = Math.random() < 0.5 ? 1 : -1; P.timer = 240; }
+  else if (c === 'eat') { P.action = 'eat'; P.timer = 100; }
+  else if (c === 'alert') { P.action = 'alert'; P.timer = 70; }
+  else if (c === 'climb') {
+    P.action = 'walk'; P.f = P.x < (minX + maxX) / 2 ? -1 : 1; P.wantClimb = true; P.timer = 2000;
+  }
+}
+
+function step() {
+  P.t++;
+  if (P.hearts > 0) P.hearts--;
+  if (dragging) return;
+  const { minX, maxX, minY, maxY } = B();
+
+  if (chatOpen && P.surface !== 'floor' && P.action !== 'fall') startFall();
+
+  if (P.action === 'fall') {
+    P.vy += 0.8; P.y += P.vy;
+    P.x = Math.min(maxX, Math.max(minX, P.x));
+    if (P.y >= maxY) { P.y = maxY; P.vy = 0; P.action = 'land'; P.timer = 8; }
+    return;
+  }
+  if (P.action === 'land') {
+    if (--P.timer <= 0) {
+      if (P.pending) { const c = P.pending; P.pending = null; applyCmd(c); } else pick();
+    }
+    return;
+  }
+  if (chatOpen) { P.action = 'sit'; P.y = maxY; return; }
+
+  if (--P.timer <= 0) pick();
+
+  const moving = P.action === 'walk' || P.action === 'climb';
+  const sp = P.action === 'walk' ? 1.7 : 1.2;
+  if (moving) {
+    switch (P.surface) {
+      case 'floor':   P.x += P.f * sp; break;
+      case 'right':   P.y -= P.f * sp; break;
+      case 'ceiling': P.x -= P.f * sp; break;
+      case 'left':    P.y += P.f * sp; break;
+    }
+  }
+
+  const climbNow = () => { const w = P.wantClimb || Math.random() < 0.4; P.wantClimb = false; return w; };
+  switch (P.surface) {
+    case 'floor':
+      P.y = maxY;
+      if (P.x >= maxX) {
+        P.x = maxX;
+        if (climbNow()) { P.surface = 'right'; P.f = 1; P.action = 'climb'; P.timer = rnd(150, 400); } else P.f = -1;
+      } else if (P.x <= minX) {
+        P.x = minX;
+        if (climbNow()) { P.surface = 'left'; P.f = -1; P.action = 'climb'; P.timer = rnd(150, 400); } else P.f = 1;
+      }
+      break;
+    case 'right':
+      P.x = maxX;
+      if (P.y <= minY) { P.y = minY; P.surface = 'ceiling'; P.f = 1; }
+      else if (P.y >= maxY) { P.y = maxY; P.surface = 'floor'; P.f = -1; P.action = 'walk'; P.timer = rnd(60, 150); }
+      break;
+    case 'left':
+      P.x = minX;
+      if (P.y <= minY) { P.y = minY; P.surface = 'ceiling'; P.f = -1; }
+      else if (P.y >= maxY) { P.y = maxY; P.surface = 'floor'; P.f = 1; P.action = 'walk'; P.timer = rnd(60, 150); }
+      break;
+    case 'ceiling':
+      P.y = minY;
+      if (P.x >= maxX) { P.x = maxX; P.surface = 'right'; P.f = -1; }
+      else if (P.x <= minX) { P.x = minX; P.surface = 'left'; P.f = 1; }
+      break;
+  }
+}
+
+/* ================= RYSOWANIE ================= */
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function ell(x, y, rx, ry) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); }
+
+function draw() {
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  ctx.clearRect(0, 0, S, S);
+
+  const a = P.action;
+  const rot = { floor: 0, right: -Math.PI / 2, ceiling: Math.PI, left: Math.PI / 2 }[P.surface];
+
+  ctx.save();
+  if (a === 'alert') ctx.translate(0, -Math.abs(Math.sin(P.t * 0.35)) * 10);
+  ctx.translate(64, 64);
+  ctx.rotate(rot);
+  ctx.scale(P.f, 1);
+  if (a === 'drag') ctx.rotate(Math.sin(P.t * 0.25) * 0.12);
+  ctx.translate(-64, -64);
+
+  const walk = a === 'walk' || a === 'climb';
+  const sleep = a === 'sleep';
+  const eat = a === 'eat';
+  const sit = a === 'sit' || sleep || eat;
+  const wide = a === 'fall' || a === 'drag' || a === 'alert';
+  const ph = P.t * (a === 'walk' ? 0.33 : 0.24);
+  const bob = walk ? Math.abs(Math.sin(ph)) * 2 : Math.sin(P.t * 0.07) * 0.8;
+  const low = sit ? 9 : a === 'land' ? 6 : 0;
+  const by = low - bob;
+
+  // cień
+  if (a !== 'drag' && a !== 'fall' && a !== 'alert') { ctx.fillStyle = 'rgba(0,0,0,.16)'; ell(62, 122, 40, 4); ctx.fill(); }
+
+  // nogi
+  const legTop = 98 + low, footY = 121;
+  [[28, 0], [44, Math.PI], [82, Math.PI], [98, 0]].forEach(([lx, off], i) => {
+    let dx = 0, lift = 0;
+    if (walk) { dx = Math.sin(ph + off) * 6; lift = Math.max(0, Math.cos(ph + off)) * 5; }
+    if (a === 'fall') { dx = (i < 2 ? -1 : 1) * 6; lift = 6 + Math.sin(P.t * 0.5 + i) * 2; }
+    if (a === 'drag') { dx = Math.sin(P.t * 0.3 + i) * 4; lift = 10 + Math.sin(P.t * 0.3 + i * 1.7) * 3; }
+    ctx.fillStyle = (i === 1 || i === 2) ? COL.dark : COL.body;
+    rr(lx + dx - 5, legTop, 11, Math.max(6, footY - legTop - lift), 5); ctx.fill();
+  });
+
+  // ciało
+  ctx.fillStyle = COL.body; ell(60, 81 + by, 45, 25); ctx.fill();
+  ctx.fillStyle = COL.belly; ell(60, 91 + by, 33, 11); ctx.fill();
+
+  // głowa (duża i kanciasta – jak u prawdziwej kapibary)
+  const hy = by + (sleep ? 10 : 0) + (eat ? Math.sin(P.t * 0.5) * 1.5 : 0);
+  ctx.fillStyle = COL.body; rr(84, 50 + hy, 40, 40, 16); ctx.fill();
+  ctx.fillStyle = COL.snout; rr(104, 62 + hy, 22, 28, 11); ctx.fill();
+  ctx.fillStyle = INK; ell(123, 68 + hy, 4.8, 3.4); ctx.fill();
+  ctx.fillStyle = COL.dark; ell(92, 52 + hy, 5, 4); ctx.fill();
+  ctx.fillStyle = 'rgba(255,140,120,.35)'; ell(99, 77 + hy, 4, 2.5); ctx.fill();
+
+  // pyszczek
+  ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+  if (eat) {
+    ctx.fillStyle = INK; ell(117, 83 + hy, 3, 1.5 + Math.abs(Math.sin(P.t * 0.5)) * 2.5); ctx.fill();
+  } else if (wide) {
+    ctx.fillStyle = INK; ell(117, 83 + hy, 3, 3.5); ctx.fill();
+  } else {
+    ctx.beginPath(); ctx.moveTo(111, 83 + hy); ctx.quadraticCurveTo(117, 87 + hy, 123, 82 + hy); ctx.stroke();
+  }
+
+  // oko
+  const blink = sleep || (P.t % 140) < 6;
+  if (blink) { ctx.beginPath(); ctx.moveTo(98, 65 + hy); ctx.quadraticCurveTo(102, 68 + hy, 106, 65 + hy); ctx.stroke(); }
+  else {
+    const er = wide ? 3.4 : 2.6;
+    ctx.fillStyle = INK; ell(102, 64 + hy, er, er); ctx.fill();
+    ctx.fillStyle = '#fff'; ell(103, 63 + hy, 0.9, 0.9); ctx.fill();
+  }
+
+  // yuzu na głowie 🍊
+  if (a === 'sit' || sleep) {
+    ctx.fillStyle = '#ffa62b'; ell(94, 46 + hy, 6.5, 6); ctx.fill();
+    ctx.fillStyle = '#4c9a2a'; ell(95, 39.5 + hy, 3, 1.6); ctx.fill();
+  }
+
+  // jedzona pomarańcza
+  if (eat) {
+    const r = Math.max(0, 6.5 * (P.timer / 100));
+    if (r > 0.3) {
+      ctx.fillStyle = '#ffa62b'; ell(120, 87 + hy, r, r * 0.95); ctx.fill();
+      ctx.fillStyle = '#4c9a2a'; ell(121, 87 + hy - r, Math.min(3, r), 1.4); ctx.fill();
+    }
+  }
+
+  // zzz
+  if (sleep) {
+    for (let k = 0; k < 3; k++) {
+      const p = (P.t * 0.02 + k / 3) % 1;
+      ctx.save();
+      ctx.translate(114 + p * 8, 40 - p * 26);
+      ctx.scale(P.f, 1);
+      ctx.globalAlpha = 1 - p;
+      ctx.font = `bold ${8 + p * 7}px sans-serif`;
+      ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.strokeText('z', 0, 0);
+      ctx.fillStyle = '#fff'; ctx.fillText('z', 0, 0);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+
+  // elementy "ekranowe" (nie obracają się razem z petem)
+  if (P.hearts > 0) {
+    const q = 1 - P.hearts / 70;
+    for (let k = 0; k < 3; k++) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - q);
+      ctx.fillStyle = '#ff5d7a';
+      ctx.font = `${12 + k * 2}px sans-serif`;
+      ctx.fillText('♥', 44 + k * 18, 44 - q * 34 - (k % 2) * 8);
+      ctx.restore();
+    }
+  }
+  if (a === 'alert') {
+    ctx.font = 'bold 28px sans-serif';
+    ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.strokeText('!', 58, 28);
+    ctx.fillStyle = '#e53935'; ctx.fillText('!', 58, 28);
+  }
+}
+
+
+let down = null, clickTimer = null, sayTimer = null, running = null;
+function talk(text) {
+  say.textContent = text; say.hidden = false;
+  clearTimeout(sayTimer); sayTimer = setTimeout(() => { say.hidden = true; }, 3500);
+}
+function placeSay() {
+  if (say.hidden) return;
+  const w = say.offsetWidth, h = say.offsetHeight;
+  let x = Math.min(window.innerWidth - w - 8, Math.max(8, P.x + S / 2 - w / 2));
+  let y = P.y - h - 4; if (y < 8) y = P.y + S + 4;
+  say.style.left = x + 'px'; say.style.top = Math.min(window.innerHeight - h - 8, y) + 'px';
+}
+cv.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  cv.setPointerCapture(e.pointerId);
+  down = { sx: e.clientX, sy: e.clientY, ox: P.x, oy: P.y }; wasDrag = false;
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!down) return;
+  const dx = e.clientX - down.sx, dy = e.clientY - down.sy;
+  if (!dragging && Math.hypot(dx, dy) > 4) { dragging = true; wasDrag = true; P.surface = 'floor'; P.action = 'drag'; }
+  if (dragging) { const b = B(); P.x = Math.min(b.maxX, Math.max(b.minX, down.ox + dx)); P.y = Math.min(b.maxY, Math.max(b.minY, down.oy + dy)); }
+});
+const up = () => { if (dragging) { dragging = false; startFall(); } down = null; };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('click', () => {
+  if (wasDrag) return;
+  clearTimeout(clickTimer); clickTimer = setTimeout(() => { P.hearts = 70; }, 260);
+});
+cv.addEventListener('dblclick', () => { clearTimeout(clickTimer); talk('W programie tu otworzy się czat z Claude. Pobierz Kapy, żeby pogadać!'); });
+cv.addEventListener('contextmenu', (e) => { e.preventDefault(); talk('W programie prawy przycisk otwiera menu. Tutaj użyj przycisków w sekcji „Wypróbuj”.'); });
+window.addEventListener('resize', () => { const b = B(); P.x = Math.min(b.maxX, Math.max(0, P.x)); P.y = Math.min(b.maxY, Math.max(0, P.y)); if (P.surface !== 'floor') startFall(); });
+
+function loop() { step(); draw(); cv.style.transform = 'translate(' + Math.round(P.x) + 'px,' + Math.round(P.y) + 'px)'; placeSay(); }
+const toggle = document.getElementById('demoToggle');
+const cmds = document.getElementById('demoCmds'), cols = document.getElementById('demoColors');
+toggle.addEventListener('click', () => {
+  if (running) {
+    clearInterval(running); running = null; cv.hidden = true; say.hidden = true;
+    cmds.hidden = cols.hidden = true; toggle.textContent = 'Wypuść Kapy na stronę'; return;
+  }
+  const b = B();
+  P.x = rnd(b.minX + 40, Math.max(b.minX + 41, b.maxX - 40)); P.y = b.minY; P.surface = 'floor'; P.action = 'fall'; P.vy = 0; P.pending = null;
+  cv.hidden = false; cmds.hidden = cols.hidden = false; toggle.textContent = 'Schowaj Kapy';
+  running = setInterval(loop, 33);
+  setTimeout(() => talk('Cześć! Złap mnie i puść albo kliknij, żeby pogłaskać.'), 900);
+});
+cmds.addEventListener('click', (e) => { const c = e.target.closest('[data-cmd]'); if (c) applyCmd(c.dataset.cmd); });
+cols.addEventListener('click', (e) => {
+  const c = e.target.closest('[data-color]'); if (!c) return;
+  setPalette(c.dataset.color);
+  cols.querySelectorAll('.swatch').forEach((el) => el.classList.toggle('on', el === c));
+});
+})();
 </script>
 </body>
 </html>
