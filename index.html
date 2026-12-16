@@ -191,7 +191,12 @@
     .top nav { gap: 16px; font-size: 15px; }
     section { padding: 56px 0; }
   }
-  @media (max-width: 480px) { .top nav a:nth-child(2), .top nav a:nth-child(4), .top nav a:nth-child(5) { display: none; } .controls { grid-template-columns: 1fr; } }
+  @media (max-width: 480px) { .top { flex-wrap: wrap; gap: 12px; } .top nav { flex-wrap: wrap; gap: 8px 14px; font-size: 14px; } .top nav a:nth-child(2) { display: none; } .controls { grid-template-columns: 1fr; } }
+  /* ---------- zakładki ---------- */
+  .tab-page { display: none; border-top: none; min-height: 60vh; padding-top: 28px; }
+  body.tab-open .home-part { display: none; }
+  body.tab-open .tab-page.active { display: block; }
+  .top nav a.active { color: var(--fg); font-weight: 700; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
 .ver-badge{position:absolute;top:12px;left:14px;font-size:12px;font-weight:600;opacity:.55;color:inherit;letter-spacing:.03em;pointer-events:none;z-index:5}
 .lang-sel{font:inherit;font-size:14px;color:inherit;background:transparent;border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:8px;padding:4px 8px;margin-left:6px;cursor:pointer;color-scheme:light dark}
@@ -257,7 +262,7 @@ document.addEventListener('DOMContentLoaded',function(){
     </nav>
   </header>
 
-  <main id="top">
+  <main id="top" class="home-part">
     <div class="hero">
       <div>
         <h1>Kapibara, która mieszka na Twoim pulpicie</h1>
@@ -328,7 +333,7 @@ document.addEventListener('DOMContentLoaded',function(){
     </div>
   </main>
 
-  <section id="funkcje">
+  <section id="funkcje" class="home-part">
     <div class="split">
       <div>
         <h2>Mała kapibara z dużymi możliwościami</h2>
@@ -369,7 +374,7 @@ document.addEventListener('DOMContentLoaded',function(){
     </div>
   </section>
 
-  <section id="instalacja">
+  <section id="instalacja" class="home-part">
     <div class="split">
       <div>
         <h2>Uruchom w kilka minut</h2>
@@ -403,7 +408,7 @@ document.addEventListener('DOMContentLoaded',function(){
     </dl>
   </section>
 
-  <section id="demo">
+  <section id="demo" class="home-part">
     <div class="split">
       <div>
         <h2>Wypróbuj bez pobierania</h2>
@@ -428,14 +433,14 @@ document.addEventListener('DOMContentLoaded',function(){
     </div>
   </section>
 
-  <section id="wersje">
+  <section id="wersje" class="tab-page">
     <h2>Wersje</h2>
     <p class="intro">Wszystkie wydania Kapy w jednym miejscu. Wersje testowe (snapshot) mogą mieć błędy, a stabilne są sprawdzone.</p>
     <div class="vers" id="versList"><p class="intro">Wczytuję wersje…</p></div>
     <a class="ver-more" href="https://github.com/antek0101011-coder/kapy/releases" target="_blank" rel="noopener">Wszystkie wersje na GitHubie</a>
   </section>
 
-  <section id="opinie">
+  <section id="opinie" class="tab-page">
     <h2>Opinie</h2>
     <p class="intro">Masz już Kapy na pulpicie? Napisz, jak się z nią żyje. Nie trzeba zakładać konta. Wpisz imię lub nick w pierwsze pole, żeby podpisać opinię. Jeśli zostawisz je puste, opinia pojawi się jako „Anonim”.</p>
     <div class="reviews">
@@ -467,7 +472,7 @@ document.addEventListener('DOMContentLoaded',function(){
     </div>
   </section>
 
-  <section id="faq">
+  <section id="faq" class="tab-page">
     <h2>Pytania</h2>
     <div class="faq">
       <details>
@@ -870,6 +875,24 @@ cols.addEventListener('click', (e) => {
       })
       .catch(() => { box.innerHTML = '<p class="intro">' + T('Nie udało się wczytać wersji. Zobacz je na GitHubie.') + '</p>'; });
   })();
+</script>
+
+<script>
+(function(){
+  var TABS=['wersje','opinie','faq'];
+  function show(){
+    var h=(location.hash||'').slice(1);
+    var tab=TABS.indexOf(h)>=0?h:null;
+    document.body.classList.toggle('tab-open',!!tab);
+    TABS.forEach(function(t){var el=document.getElementById(t);if(el)el.classList.toggle('active',t===tab);});
+    document.querySelectorAll('.top nav a').forEach(function(a){a.classList.toggle('active',!!tab&&a.getAttribute('href')==='#'+tab);});
+    if(tab){window.scrollTo(0,0);}
+    else if(h&&h!=='top'){var el=document.getElementById(h);if(el)setTimeout(function(){el.scrollIntoView();},0);}
+    else{window.scrollTo(0,0);}
+  }
+  window.addEventListener('hashchange',show);
+  show();
+})();
 </script>
 </body>
 </html>
