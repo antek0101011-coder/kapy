@@ -850,7 +850,13 @@ cols.addEventListener('click', (e) => {
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((rels) => {
         rels = rels.filter((r) => !r.draft);
+        // Od 1 stycznia 2027 wersje testowe (snapshot) liczą się jako zwykłe, stabilne wydania.
+        const SNAPSHOT_END = new Date(2027, 0, 1);
+        if (new Date() >= SNAPSHOT_END) rels.forEach((r) => { r.prerelease = false; });
         const stable = rels.find((r) => !r.prerelease);
+        // Główny przycisk pobierania prowadzi do najnowszej stabilnej wersji.
+        const dl = document.getElementById('dl');
+        if (dl && stable && stable.assets.length) dl.href = stable.assets[0].browser_download_url;
         box.innerHTML = rels.map((r) => {
           const tag = r.prerelease ? '<span class="ver-tag pre">' + T('Wersja testowa') + '</span>'
             : '<span class="ver-tag">' + T(r === stable ? 'Najnowsza stabilna' : 'Stabilna') + '</span>';
